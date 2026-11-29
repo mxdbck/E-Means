@@ -1,11 +1,29 @@
+use std::{collections::HashSet, f32::consts::PI};
+
+mod random;
+use crate::random::XORShift;
+
+const ac: f32 = 0.824;
+const ak: f32 = -0.46;
+const aB: f32 = 0.9;
+const an: f32 = -0.45;
+const aT: f32 = -0.11;
+
+const bc: f32 = 0.035;
+const bk: f32 = 0.13;
+const bn: f32 = 0.88;
+const bT: f32 = 0.81;
+
+
 struct EMeans {
-    T: u32, // Number of epochs
-    n: u32, // Number of points in the dataset
-    B: u32, // Batch size
-    k: u32, // Number of centroids
-    dim: u32,
+    T: usize, // Number of epochs
+    n: usize, // Number of points in the dataset
+    B: usize, // Batch size
+    k: usize, // Number of centroids
+    dim: usize,
     counts: Vec<f32>, // Counts per centroid
     sums: Vec<Vec<f32>>, // Sums per centroid
+    a0: f32, // initial step size
 }
 
 fn cluster_distance_squared(x: &Vec<f32>, cluster_sum: &Vec<f32>, cluster_num: f32) -> f32 {
@@ -18,24 +36,61 @@ fn cluster_distance_squared(x: &Vec<f32>, cluster_sum: &Vec<f32>, cluster_num: f
 }
 
 impl EMeans {
-    fn assignment(self: Self, point: Vec<f32>) -> u32 {
-        let mut closest_cluster: u32 = 0;
+    fn new(n: usize, k: usize, T: usize, dim: usize) -> Self {
+        let B = f32::floor(bc * (k as f32).powf(bk) * (n as f32).powf(bn) * (T as f32).powf(bT)) as usize;
+        let a0 = f32::min(1.0, ac * (k as f32).powf(ak) * (B as f32).powf(aB) * (n as f32).powf(an) * (T as f32).powf(aT));
+        return EMeans { T, n, B, k, dim, counts: Vec::with_capacity(k), sums: Vec::with_capacity(k), a0 }
+    }
+    
+    fn assignment(self: &Self, point: &Vec<f32>) -> usize {
+        let mut closest_cluster: usize = 0;
         let mut closest_distance: f32 = f32::INFINITY;
         let mut current_distance: f32;
-        for i in 0..(self.k as usize) {
+        for i in 0..(self.k) {
             current_distance = cluster_distance_squared(&point, &self.sums[i], self.counts[i]);
             if current_distance < closest_distance {
                 closest_distance = current_distance;
-                closest_cluster = i as u32;
+                closest_cluster = i;
             }
         }
         return closest_cluster;
     }
-}
+    
+    fn cosine_schedule(self: &Self, t: usize) -> f32 {
+        let M = (self.T * (self.n / self.B)) as f32;
+        return self.a0 * (0.1 + (1.0 - 0.1) * (0.5) * (1.0 + f32::cos(PI * (t as f32) / M)))
+    }
 
-
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
+    fn run(mut self: Self, points: Vec<Vec<f32>>) {
+        let n = points.len();
+        let mut prng = XORShift {state: 327423984};
+        self.counts = (0..self.k).map(|_| 1e-10).collect();
+        self.sums = (0..self.k).map(|_| points[prng.next() % self.n].clone()).collect();
+        let mut t = 0;
+        let mut assignment_worksace: Vec<f32> = Vec::with_capacity(self.k);
+        let mut sums: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; self.k];
+        for _ in 0..self.T {
+            let mut index_set: HashSet<usize> = HashSet::with_capacity(self.B);
+            for _ in 0..self.B {
+                index_set.clear();
+                prng.set_index_permutation(n, self.B, &mut index_set);
+                assignment_worksace.iter_mut().for_each(|x| *x = 0.0);
+                sums.iter_mut().for_each(|x| x.fill(0.0));
+                
+                t += 1;
+                let gamma = 1.0 - self.cosine_schedule(t);
+                for points_idx in index_set.iter() {
+                    let cluster_idx = self.assignment(&points[*points_idx]);
+                    assignment_worksace[cluster_idx] += 1.0;
+                    sums[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += points[*points_idx][idx]);
+                }
+                for cluster_idx in 0..self.k {
+                    self.counts[cluster_idx] += gamma * self.counts[cluster_idx] + (1.0 - gamma) * assignment_worksace[cluster_idx];
+                    self.sums[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += gamma * sums[cluster_idx][idx] + (1.0 - gamma) * *s)
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -55,7 +110,22 @@ mod tests {
             dim: 2,
             counts: vec![1.0, 1.0, 1.0],
             sums: vec![cluster1, cluster2, cluster3],
+            a0: 0.1,
         };
-        assert!(emeans1.assignment(vec![0.0, 0.9]) == 1);
+        let vec = vec![0.0, 0.001];
+        assert!(emeans1.assignment(&vec) == 1);
+    }
+
+    #[test]
+    fn test_usize_division() {
+        let a: usize = 3;
+        let b: usize = 2;
+        assert!(a/b == 1);
+        assert!(b/a == 0);
+    }
+
+    #[test]
+    fn test_rust_ranges() {
+        assert!((0..10).collect::<Vec<usize>>().len() == 10);
     }
 }
