@@ -1,6 +1,9 @@
+#![allow(dead_code, non_upper_case_globals, non_snake_case)]
+
 use std::{collections::HashSet, f32::consts::PI};
 
 mod random;
+mod lloyd;
 use crate::random::XORShift;
 
 const ac: f32 = 0.824;
@@ -61,35 +64,44 @@ impl EMeans {
         return self.a0 * (0.1 + (1.0 - 0.1) * (0.5) * (1.0 + f32::cos(PI * (t as f32) / M)))
     }
 
-    fn run(mut self: Self, points: Vec<Vec<f32>>) {
+    fn run(mut self: Self, points: Vec<Vec<f32>>) -> Vec<Vec<f32>> {
         let n = points.len();
         let mut prng = XORShift {state: 327423984};
         self.counts = (0..self.k).map(|_| 1e-10).collect();
         self.sums = (0..self.k).map(|_| points[prng.next() % self.n].clone()).collect();
         let mut t = 0;
-        let mut assignment_worksace: Vec<f32> = Vec::with_capacity(self.k);
         let mut sums: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; self.k];
         for _ in 0..self.T {
             let mut index_set: HashSet<usize> = HashSet::with_capacity(self.B);
             for _ in 0..self.B {
                 index_set.clear();
                 prng.set_index_permutation(n, self.B, &mut index_set);
-                assignment_worksace.iter_mut().for_each(|x| *x = 0.0);
                 sums.iter_mut().for_each(|x| x.fill(0.0));
                 
                 t += 1;
                 let gamma = 1.0 - self.cosine_schedule(t);
+                for cluster_idx in 0..self.k {
+                    self.counts[cluster_idx] = gamma * self.counts[cluster_idx];
+                    self.sums[cluster_idx].iter_mut().for_each(|s| *s = gamma * *s)
+                }
                 for points_idx in index_set.iter() {
                     let cluster_idx = self.assignment(&points[*points_idx]);
-                    assignment_worksace[cluster_idx] += 1.0;
-                    sums[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += points[*points_idx][idx]);
-                }
-                for cluster_idx in 0..self.k {
-                    self.counts[cluster_idx] += gamma * self.counts[cluster_idx] + (1.0 - gamma) * assignment_worksace[cluster_idx];
-                    self.sums[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += gamma * sums[cluster_idx][idx] + (1.0 - gamma) * *s)
+                    self.counts[cluster_idx] += 1.0 - gamma;
+                    self.sums[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += (1.0 - gamma) * points[*points_idx][idx])
                 }
             }
         }
+        let mut final_counts: Vec<f32> = vec![0.0; n];
+        let mut final_clusters: Vec<Vec<f32>> = vec![vec![0.0; 3]; n];
+        for points_idx in 0..points.len() {
+            let cluster_idx = self.assignment(&points[points_idx]);
+            final_counts[cluster_idx] += 1.0;
+            final_clusters[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += points[points_idx][idx]);
+        }
+        for cluster_idx in 0..self.k {
+            final_clusters[cluster_idx].iter_mut().for_each(|s| *s /= final_counts[cluster_idx]);
+        }
+        return final_clusters;
     }
 }
 
