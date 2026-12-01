@@ -30,6 +30,11 @@ impl XORShift {
             }
         }
     }
+
+    // Returns uniformly distributed float in [0,1]
+    pub fn uniform(self: &mut Self) -> f32 {
+        return (self.next() as f32) / (usize::MAX as f32);
+    }
 }
 
 #[cfg(test)]
@@ -54,7 +59,7 @@ mod tests {
         let mut counts: [usize; 10] = [0; 10];
         let mut prng = XORShift { state: 1 };
         for _ in 0..1_000 {
-            counts[(XORShift::next(&mut prng) % 10)] += 1;
+            counts[XORShift::next(&mut prng) % 10] += 1;
         }
         for i in 0..10 {
             println!("i: {}", (counts[i] as f64) / 1e3);
@@ -77,5 +82,27 @@ mod tests {
             assert!(element < 1_000_000_000)
         }
     }
-}
 
+    #[test]
+    fn test_uniform() {
+        let mut prng = XORShift { state: usize::MAX / 2 };
+        for _ in 0..10 {
+            println!("{}", XORShift::uniform(&mut prng))
+        }
+        let state_saved = prng.state;
+        let mut mean = 0.0;
+        let sample_size = 1_000_000;
+        for _ in 0..sample_size {
+            mean += prng.uniform();
+        }
+        mean /= sample_size as f32;
+        let mut variance = 0.0;
+        prng.state = state_saved;
+        for _ in 0..sample_size {
+            variance += (prng.uniform() - mean).powf(2.0);
+        }
+        variance /= sample_size as f32;
+        println!("Mean : {}", mean); // Should be 1/2
+        println!("Variance : {}", variance ); // Should be 1/12 = 0.0833...
+    }
+}
