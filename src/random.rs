@@ -1,7 +1,7 @@
 /// Here I implement a pseudorandom generator because I said I wasn't going to use
 /// any external library and rust does not have a built-in random number generator.
 
-use std::collections::HashSet;
+use std::{collections::HashSet, f64};
 
 /// source : https://en.wikipedia.org/wiki/Xorshift
 /// I blindly copied it.
@@ -31,9 +31,22 @@ impl XORShift {
         }
     }
 
-    // Returns uniformly distributed float in [0,1]
+    /// Returns uniformly distributed float in [0,1]
+    /// (Pseudo-randomly distributed floats between [0, 1] spaced 1/usize::MAX appart to be precise)
     pub fn uniform(self: &mut Self) -> f32 {
         return (self.next() as f32) / (usize::MAX as f32);
+    }
+
+    /// Normal variable sampling using Box-Muller transform
+    /// https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform
+    pub fn normal(self: &mut Self) -> f32 {
+        let u1 = self.next() as f64;
+        let u2 = self.next() as f64;
+        let (sin, cos) = (2.0 * f64::consts::PI * u2).sin_cos();
+        let z0 = (-2.0 * u1.ln()).powf(0.5) * sin;
+        let z1 = (-2.0 * u1.ln()).powf(0.5) * cos;
+        return ((z0 + z1) / 2.0) as f32;
+        // Returning either of z0 or z1 also works, this is just more fun.
     }
 }
 
