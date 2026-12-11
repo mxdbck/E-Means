@@ -4,8 +4,12 @@ use std::{collections::HashSet, f32::consts::PI};
 
 mod random;
 mod lloyd;
-use crate::random::XORShift;
+mod utils;
+use crate::{random::XORShift, utils::{axpy, scal}};
 
+// Implementation of : https://arxiv.org/pdf/2611.09501
+
+// Consants for the decay rate law, see page 5 and 6 of paper
 const ac: f32 = 0.824;
 const ak: f32 = -0.46;
 const aB: f32 = 0.9;
@@ -30,7 +34,7 @@ struct EMeans {
 }
 
 fn cluster_distance_squared(x: &Vec<f32>, cluster_sum: &Vec<f32>, cluster_num: f32) -> f32 {
-    assert!(x.len() == cluster_sum.len());
+    assert!(x.len() == cluster_sum.len()); // Everything had better be of equal dimension
     let mut sum: f32 = 0.0;
     for i in 0..x.len() {
         sum += (x[i] - cluster_sum[i] / cluster_num).powf(2.0);
@@ -44,7 +48,8 @@ impl EMeans {
         let a0 = f32::min(1.0, ac * (k as f32).powf(ak) * (B as f32).powf(aB) * (n as f32).powf(an) * (T as f32).powf(aT));
         return EMeans { T, n, B, k, dim, counts: Vec::with_capacity(k), sums: Vec::with_capacity(k), a0 }
     }
-    
+
+    /// Returns the number of the cluster closest to the given point.
     fn assignment(self: &Self, point: &Vec<f32>) -> usize {
         let mut closest_cluster: usize = 0;
         let mut closest_distance: f32 = f32::INFINITY;
@@ -82,12 +87,12 @@ impl EMeans {
                 let gamma = 1.0 - self.cosine_schedule(t);
                 for cluster_idx in 0..self.k {
                     self.counts[cluster_idx] = gamma * self.counts[cluster_idx];
-                    self.sums[cluster_idx].iter_mut().for_each(|s| *s = gamma * *s)
+                    scal(gamma, &mut self.sums[cluster_idx]);
                 }
                 for points_idx in index_set.iter() {
                     let cluster_idx = self.assignment(&points[*points_idx]);
                     self.counts[cluster_idx] += 1.0 - gamma;
-                    self.sums[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += (1.0 - gamma) * points[*points_idx][idx])
+                    axpy(1.0 - gamma, &points[*points_idx], &mut self.sums[cluster_idx]);
                 }
             }
         }
@@ -96,10 +101,10 @@ impl EMeans {
         for points_idx in 0..points.len() {
             let cluster_idx = self.assignment(&points[points_idx]);
             final_counts[cluster_idx] += 1.0;
-            final_clusters[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += points[points_idx][idx]);
+            axpy(1.0, &points[points_idx], &mut final_clusters[cluster_idx]);
         }
         for cluster_idx in 0..self.k {
-            final_clusters[cluster_idx].iter_mut().for_each(|s| *s /= final_counts[cluster_idx]);
+            scal(1.0 / final_counts[cluster_idx] as f32, &mut final_clusters[cluster_idx]);
         }
         return final_clusters;
     }

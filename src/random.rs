@@ -1,10 +1,10 @@
-// Here I implement a pseudorandom generator because I said I wasn't going to use
-// any external library and rust does not have a built-in random number generator.
+/// Here I implement a pseudorandom generator because I said I wasn't going to use
+/// any external library and rust does not have a built-in random number generator.
 
 use std::collections::HashSet;
 
-// source : https://en.wikipedia.org/wiki/Xorshift
-// I blindly copied it.
+/// source : https://en.wikipedia.org/wiki/Xorshift
+/// I blindly copied it.
 pub struct XORShift {
     pub state: usize,
 }
@@ -17,7 +17,7 @@ impl XORShift {
         return self.state;
     }
 
-    // Worst-case here is quadratic which isn't great, could use partial-fisher-yates too but this is simpler
+    /// Worst-case here is quadratic which isn't great, could use partial-fisher-yates too but this is simpler
     pub fn set_index_permutation(self: &mut Self, collection_len: usize, subset_len: usize, subset: &mut HashSet<usize>) {
         assert!(subset.len() == 0); // subset should be cleared before passing to this function
         assert!(collection_len >= subset_len);

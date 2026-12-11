@@ -1,4 +1,5 @@
 use crate::random::XORShift;
+use crate::utils::*;
 
 struct LLoyd {
     T: usize, // Number of epochs
@@ -48,10 +49,11 @@ impl LLoyd {
             for points_idx in 0..points.len() {
                 let centroid_idx = self.assignment(&points[points_idx]);
                 counts[centroid_idx] += 1;
-                sums[centroid_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += points[points_idx][idx])
+                axpy(1.0, &points[points_idx], &mut sums[centroid_idx]);
             }
             for centroid_idx in 0..self.k {
-                self.centroids[centroid_idx].iter_mut().enumerate().for_each(|(idx, s)| *s = sums[centroid_idx][idx] / counts[centroid_idx] as f32)
+                self.centroids[centroid_idx] = sums[centroid_idx].clone();
+                scal(1.0 / counts[centroid_idx] as f32, &mut self.centroids[centroid_idx]);
             }
         }
         let mut final_counts: Vec<f32> = vec![0.0; n];
@@ -59,10 +61,11 @@ impl LLoyd {
         for points_idx in 0..points.len() {
             let cluster_idx = self.assignment(&points[points_idx]);
             final_counts[cluster_idx] += 1.0;
-            final_centroids[cluster_idx].iter_mut().enumerate().for_each(|(idx, s)| *s += points[points_idx][idx]);
+            axpy(1.0, &points[points_idx], &mut final_centroids[cluster_idx]);
         }
         for cluster_idx in 0..self.k {
-            final_centroids[cluster_idx].iter_mut().for_each(|s| *s /= final_counts[cluster_idx]);
+            scal(1.0 / final_counts[cluster_idx] as f32, &mut final_centroids[cluster_idx]);
+
         }
         return final_centroids;
     }
