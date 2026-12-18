@@ -40,8 +40,8 @@ impl XORShift {
     /// Normal variable sampling using Box-Muller transform
     /// https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform
     pub fn normal(self: &mut Self) -> f32 {
-        let u1 = self.next() as f64;
-        let u2 = self.next() as f64;
+        let u1 = self.uniform() as f64;
+        let u2 = self.uniform() as f64;
         let (sin, cos) = (2.0 * f64::consts::PI * u2).sin_cos();
         let z0 = (-2.0 * u1.ln()).powf(0.5) * sin;
         let z1 = (-2.0 * u1.ln()).powf(0.5) * cos;

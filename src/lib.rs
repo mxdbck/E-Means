@@ -2,9 +2,9 @@
 
 use std::{collections::HashSet, f32::consts::PI};
 
-mod random;
-mod lloyd;
-mod utils;
+pub mod random;
+pub mod lloyd;
+pub mod utils;
 use crate::{random::XORShift, utils::{axpy, scal}};
 
 // Implementation of : https://arxiv.org/pdf/2611.09501
@@ -63,7 +63,7 @@ impl EMeans {
         }
         return closest_cluster;
     }
-    
+
     fn cosine_schedule(self: &Self, t: usize) -> f32 {
         let M = (self.T * (self.n / self.B)) as f32;
         return self.a0 * (0.1 + (1.0 - 0.1) * (0.5) * (1.0 + f32::cos(PI * (t as f32) / M)))
@@ -82,7 +82,7 @@ impl EMeans {
                 index_set.clear();
                 prng.set_index_permutation(n, self.B, &mut index_set);
                 sums.iter_mut().for_each(|x| x.fill(0.0));
-                
+
                 t += 1;
                 let gamma = 1.0 - self.cosine_schedule(t);
                 for cluster_idx in 0..self.k {
