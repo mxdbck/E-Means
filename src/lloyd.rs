@@ -1,7 +1,7 @@
 use crate::random::XORShift;
 use crate::utils::*;
 
-struct LLoyd {
+pub struct LLoyd {
     T: usize, // Number of epochs
     n: usize, // Number of points in the dataset
     k: usize, // Number of centroids
@@ -9,7 +9,7 @@ struct LLoyd {
     centroids: Vec<Vec<f32>>, // Sums per centroid
 }
 
-fn cluster_distance_squared(x: &Vec<f32>, centroid: &Vec<f32>) -> f32 {
+pub fn cluster_distance_squared(x: &Vec<f32>, centroid: &Vec<f32>) -> f32 {
     assert!(x.len() == centroid.len());
     let mut sum: f32 = 0.0;
     for i in 0..x.len() {
@@ -19,10 +19,10 @@ fn cluster_distance_squared(x: &Vec<f32>, centroid: &Vec<f32>) -> f32 {
 }
 
 impl LLoyd {
-    fn new(n: usize, k: usize, T: usize, dim: usize) -> Self {
+    pub fn new(n: usize, k: usize, T: usize, dim: usize) -> Self {
         return LLoyd { T, n, k, dim, centroids: Vec::with_capacity(k) }
     }
-    
+
     fn assignment(self: &Self, point: &Vec<f32>) -> usize {
         let mut closest_cluster: usize = 0;
         let mut closest_distance: f32 = f32::INFINITY;
@@ -36,11 +36,13 @@ impl LLoyd {
         }
         return closest_cluster;
     }
-    
-    fn run(mut self: Self, points: Vec<Vec<f32>>) -> Vec<Vec<f32>> {
+
+    pub fn run(self: &mut Self, points: &Vec<Vec<f32>>) -> Vec<Vec<f32>> {
         let n = points.len();
         let mut prng = XORShift {state: 327423984};
         self.centroids = (0..self.k).map(|_| points[prng.next() % self.n].clone()).collect();
+        println!("{}", self.loss(points));
+        // println!("{:?}", self.centroids);
         let mut sums: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; self.k];
         let mut counts: Vec<u32> = vec![0; self.k];
         for _ in 0..self.T {
@@ -51,13 +53,15 @@ impl LLoyd {
                 counts[centroid_idx] += 1;
                 axpy(1.0, &points[points_idx], &mut sums[centroid_idx]);
             }
+            // println!("{:?}, {:?}", sums, counts);
             for centroid_idx in 0..self.k {
                 self.centroids[centroid_idx] = sums[centroid_idx].clone();
                 scal(1.0 / counts[centroid_idx] as f32, &mut self.centroids[centroid_idx]);
             }
+            println!("{}", self.loss(&points));
         }
         let mut final_counts: Vec<f32> = vec![0.0; n];
-        let mut final_centroids: Vec<Vec<f32>> = vec![vec![0.0; 3]; n];
+        let mut final_centroids: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; n];
         for points_idx in 0..points.len() {
             let cluster_idx = self.assignment(&points[points_idx]);
             final_counts[cluster_idx] += 1.0;
@@ -68,5 +72,15 @@ impl LLoyd {
 
         }
         return final_centroids;
+    }
+
+    pub fn loss(self: &Self, points: &Vec<Vec<f32>>) -> f32 {
+        let mut mse_loss = 0.0;
+        for point in points {
+            let assignment = self.assignment(point);
+            mse_loss += cluster_distance_squared(point, &self.centroids[assignment]);
+        }
+        mse_loss = mse_loss.powf(0.5);
+        return mse_loss;
     }
 }

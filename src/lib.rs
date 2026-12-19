@@ -22,7 +22,8 @@ const bn: f32 = 0.88;
 const bT: f32 = 0.81;
 
 
-struct EMeans {
+#[derive(Debug)]
+pub struct EMeans {
     T: usize, // Number of epochs
     n: usize, // Number of points in the dataset
     B: usize, // Batch size
@@ -43,10 +44,12 @@ fn cluster_distance_squared(x: &Vec<f32>, cluster_sum: &Vec<f32>, cluster_num: f
 }
 
 impl EMeans {
-    fn new(n: usize, k: usize, T: usize, dim: usize) -> Self {
-        let B = f32::floor(bc * (k as f32).powf(bk) * (n as f32).powf(bn) * (T as f32).powf(bT)) as usize;
-        let a0 = f32::min(1.0, ac * (k as f32).powf(ak) * (B as f32).powf(aB) * (n as f32).powf(an) * (T as f32).powf(aT));
-        return EMeans { T, n, B, k, dim, counts: Vec::with_capacity(k), sums: Vec::with_capacity(k), a0 }
+    pub fn new(n: usize, k: usize, T: usize, dim: usize) -> Self {
+        let B = (bc * (k as f32).powf(bk) * (n as f32).powf(bn) * (T as f32).powf(bT)).floor() as usize;
+        let a0 = (ac * (k as f32).powf(ak) * (B as f32).powf(aB) * (n as f32).powf(an) * (T as f32).powf(aT)).min(1.0);
+        let emeans = EMeans { T, n, B, k, dim, counts: Vec::with_capacity(k), sums: Vec::with_capacity(k), a0 };
+        println!("Chosen parameters {:?}", emeans);
+        return emeans;
     }
 
     /// Returns the number of the cluster closest to the given point.
@@ -69,22 +72,26 @@ impl EMeans {
         return self.a0 * (0.1 + (1.0 - 0.1) * (0.5) * (1.0 + f32::cos(PI * (t as f32) / M)))
     }
 
-    fn run(mut self: Self, points: Vec<Vec<f32>>) -> Vec<Vec<f32>> {
+    pub fn run(self: &mut Self, points: &Vec<Vec<f32>>) -> Vec<Vec<f32>> {
         let n = points.len();
         let mut prng = XORShift {state: 327423984};
         self.counts = (0..self.k).map(|_| 1e-10).collect();
-        self.sums = (0..self.k).map(|_| points[prng.next() % self.n].clone()).collect();
+        self.sums = vec![vec![0.0; self.dim]; self.k];
+        for i in 0..self.k  {
+            axpy(1e-10, &points[prng.next() % self.n], &mut self.sums[i]);
+        }
         let mut t = 0;
         let mut sums: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; self.k];
         for _ in 0..self.T {
             let mut index_set: HashSet<usize> = HashSet::with_capacity(self.B);
-            for _ in 0..self.B {
+            for _ in 0..(self.n / self.B) {
                 index_set.clear();
                 prng.set_index_permutation(n, self.B, &mut index_set);
                 sums.iter_mut().for_each(|x| x.fill(0.0));
 
                 t += 1;
                 let gamma = 1.0 - self.cosine_schedule(t);
+                // println!("{}", gamma);
                 for cluster_idx in 0..self.k {
                     self.counts[cluster_idx] = gamma * self.counts[cluster_idx];
                     scal(gamma, &mut self.sums[cluster_idx]);
@@ -94,10 +101,13 @@ impl EMeans {
                     self.counts[cluster_idx] += 1.0 - gamma;
                     axpy(1.0 - gamma, &points[*points_idx], &mut self.sums[cluster_idx]);
                 }
+                // println!("{}", self.loss(&points));
             }
+            // println!("{:?}", self.counts);
+            // println!("{:?}", self.sums);
         }
         let mut final_counts: Vec<f32> = vec![0.0; n];
-        let mut final_clusters: Vec<Vec<f32>> = vec![vec![0.0; 3]; n];
+        let mut final_clusters: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; n];
         for points_idx in 0..points.len() {
             let cluster_idx = self.assignment(&points[points_idx]);
             final_counts[cluster_idx] += 1.0;
@@ -107,6 +117,16 @@ impl EMeans {
             scal(1.0 / final_counts[cluster_idx] as f32, &mut final_clusters[cluster_idx]);
         }
         return final_clusters;
+    }
+
+    pub fn loss(self: &Self, points: &Vec<Vec<f32>>) -> f32 {
+        let mut mse_loss = 0.0;
+        for point in points {
+            let assignment = self.assignment(point);
+            mse_loss += cluster_distance_squared(point, &self.sums[assignment], self.counts[assignment]);
+        }
+        mse_loss = mse_loss.powf(0.5);
+        return mse_loss;
     }
 }
 

@@ -37,6 +37,16 @@ impl XORShift {
         return (self.next() as f32) / (usize::MAX as f32);
     }
 
+    /// Returns uniformly distributed vector
+    /// (Pseudo-randomly distributed floats between [0, 1] spaced 1/usize::MAX appart to be precise)
+    pub fn uniform_nd(self: &mut Self, dim: usize) -> Vec<f32> {
+        let mut point: Vec<f32> = Vec::with_capacity(dim);
+        for _ in 0..dim {
+            point.push(self.uniform());
+        }
+        return point;
+    }
+
     /// Normal variable sampling using Box-Muller transform
     /// https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform
     pub fn normal(self: &mut Self) -> f32 {
