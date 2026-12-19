@@ -34,6 +34,8 @@ pub struct EMeans {
     a0: f32, // initial step size
 }
 
+/// Calculates the square euclidean distance between a point and a cluster.
+/// Time complexity : dim, does not alloc on heap
 fn cluster_distance_squared(x: &Vec<f32>, cluster_sum: &Vec<f32>, cluster_num: f32) -> f32 {
     assert!(x.len() == cluster_sum.len()); // Everything had better be of equal dimension
     let mut sum: f32 = 0.0;
@@ -52,7 +54,8 @@ impl EMeans {
         return emeans;
     }
 
-    /// Returns the number of the cluster closest to the given point.
+    /// Returns the index of the cluster closest to the given point.
+    /// Time complexity : k * dim
     fn assignment(self: &Self, point: &Vec<f32>) -> usize {
         let mut closest_cluster: usize = 0;
         let mut closest_distance: f32 = f32::INFINITY;
@@ -72,6 +75,7 @@ impl EMeans {
         return self.a0 * (0.1 + (1.0 - 0.1) * (0.5) * (1.0 + f32::cos(PI * (t as f32) / M)))
     }
 
+    /// Time should scale as T * floor(n / B) * B * k * dim
     pub fn run(self: &mut Self, points: &Vec<Vec<f32>>) -> Vec<Vec<f32>> {
         let n = points.len();
         let mut prng = XORShift {state: 327423984};
@@ -96,6 +100,8 @@ impl EMeans {
                     self.counts[cluster_idx] = gamma * self.counts[cluster_idx];
                     scal(gamma, &mut self.sums[cluster_idx]);
                 }
+                // This loop should dominate, with a scaling of
+                // B * time(assigment) = B * k * dim
                 for points_idx in index_set.iter() {
                     let cluster_idx = self.assignment(&points[*points_idx]);
                     self.counts[cluster_idx] += 1.0 - gamma;

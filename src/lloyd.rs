@@ -37,6 +37,7 @@ impl LLoyd {
         return closest_cluster;
     }
 
+    /// Time should scale as T * n * k * dim
     pub fn run(self: &mut Self, points: &Vec<Vec<f32>>) -> Vec<Vec<f32>> {
         let n = points.len();
         let mut prng = XORShift {state: 327423984};
