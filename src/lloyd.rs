@@ -42,10 +42,11 @@ impl LLoyd {
         let n = points.len();
         let mut prng = XORShift {state: 327423984};
         self.centroids = (0..self.k).map(|_| points[prng.next() % self.n].clone()).collect();
-        println!("{}", self.loss(points));
+        println!("Initial loss : {}", self.loss(points));
         // println!("{:?}", self.centroids);
         let mut sums: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; self.k];
         let mut counts: Vec<u32> = vec![0; self.k];
+        let mut points_considered: usize = 0;
         for _ in 0..self.T {
             sums.iter_mut().for_each(|x| x.fill(0.0));
             counts.fill(0);
@@ -59,7 +60,8 @@ impl LLoyd {
                 self.centroids[centroid_idx] = sums[centroid_idx].clone();
                 scal(1.0 / counts[centroid_idx] as f32, &mut self.centroids[centroid_idx]);
             }
-            println!("{}", self.loss(&points));
+            points_considered += n;
+            println!("{}, {}", self.loss(&points), points_considered);
         }
         let mut final_counts: Vec<f32> = vec![0.0; n];
         let mut final_centroids: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; n];

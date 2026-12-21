@@ -27,12 +27,8 @@ fn main() {
             }
         }
     }
-    println!("{}", num_points);
-    println!("{}", points.len());
     let mut lloyd = LLoyd::new(num_points, 4, 10, 2);
     lloyd.run(&points);
-    println!("{}", lloyd.loss(&points));
     let mut emeans = EMeans::new(num_points, 4, 10, 2);
     emeans.run(&points);
-    println!("{}", emeans.loss(&points));
 }

@@ -86,6 +86,8 @@ impl EMeans {
         }
         let mut t = 0;
         let mut sums: Vec<Vec<f32>> = vec![vec![0.0; self.dim]; self.k];
+        println!("Initial loss : {}", self.loss(points));
+        let mut points_considered: usize = 0;
         for _ in 0..self.T {
             let mut index_set: HashSet<usize> = HashSet::with_capacity(self.B);
             for _ in 0..(self.n / self.B) {
@@ -107,7 +109,8 @@ impl EMeans {
                     self.counts[cluster_idx] += 1.0 - gamma;
                     axpy(1.0 - gamma, &points[*points_idx], &mut self.sums[cluster_idx]);
                 }
-                // println!("{}", self.loss(&points));
+                points_considered += self.B;
+                println!("{}, {}", self.loss(&points), points_considered);
             }
             // println!("{:?}", self.counts);
             // println!("{:?}", self.sums);
