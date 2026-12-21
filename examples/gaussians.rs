@@ -1,7 +1,7 @@
 /// Lazy reproduction of the gaussian clustering example on the E-Means website
 /// https://e-means.github.io/playground.html. I haven't checked the numbers of
 /// points per gaussian, the placement of the gaussians or their covariance,
-/// just chose points that looked good to me.
+/// just chose values that looked good to me.
 
 use emeans::random::XORShift;
 use emeans::lloyd::*;
