@@ -1,3 +1,5 @@
+[![AI:0 ZERO](https://img.shields.io/badge/AI-ZERO-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
+
 Learning-focused implementation of the [E-Means algorithm](https://e-means.github.io) in pure rust **without any LLM assistance** and **without the use of any external library**.
 
 No, LLMs were not even used to check the code is correct or to help when I was stuck so there is likely more than one bug in the code and it is slower than it could be. But still, the results are somewhat interesting.
